@@ -1066,10 +1066,16 @@ function buildMonthlyTimeline() {
   const months = [...new Set([...Object.keys(prem), ...Object.keys(stk), ...Object.keys(div), ...Object.keys(dep), ...Object.keys(int)])].sort();
   if (months.length === 0) return [];
 
-  // Plage continue du premier au dernier mois (les mois sans flux restent visibles à 0)
+  // Plage continue du premier au dernier mois (les mois sans flux restent visibles à 0).
+  // Le dernier mois ne doit pas s'arrêter au dernier mois AVEC un flux de revenu : un mois
+  // déjà couvert par les relevés importés (accountKPI._lastReportEnd) mais sans la moindre
+  // activité disparaissait sinon du graphe (bug remonté le 01/12/2026 : relevé de novembre
+  // importé, zéro trade ce mois-là, novembre absent du graphe « Revenus mensuels par source »).
   const range = [];
   let [y, mo] = months[0].split('-').map(Number);
-  const last = months[months.length - 1];
+  let last = months[months.length - 1];
+  const lastReportMonth = (accountKPI._lastReportEnd || '').slice(0, 7);
+  if (lastReportMonth && lastReportMonth > last && inYear(lastReportMonth)) last = lastReportMonth;
   let cur = months[0];
   while (cur <= last) {
     range.push(cur);
