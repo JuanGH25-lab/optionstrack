@@ -3687,10 +3687,29 @@ function renderMonthlyReport(months) {
 
   const txs   = groupedTransactions();
   const dataMonths = months || [...new Set(txs.map(t => t.date.slice(0,7)))].sort();
-  // Le mois courant doit toujours être sélectionnable, même sans transaction
-  // (début de mois : le rapport s'affiche alors à zéro plutôt que d'être introuvable).
+  // La liste déroulante couvre une plage CONTINUE, du premier mois d'activité connue
+  // (toutes sources, mêmes que availableYears()/le badge de période — pas seulement les
+  // trades d'options) au mois courant. Sans ça, un mois sans LA MOINDRE activité (aucune
+  // option, aucun trade action, aucun dividende/intérêt) disparaissait purement et
+  // simplement du menu au lieu de s'afficher à zéro (bug remonté le 01/12/2026 : membre
+  // n'ayant rien fait du tout en novembre).
+  const activityDates = [
+    ...transactions.map(t => t.date),
+    ...stockTrades.map(t => t.date),
+    ...stockDividends.map(d => d.date),
+    ...stockTransfers.map(t => t.date),
+    ...Object.keys(accountKPI).filter(k => k.startsWith('_depositsM_')).map(k => k.replace('_depositsM_', '') + '-01'),
+    ...Object.keys(accountKPI).filter(k => k.startsWith('_deposits_')).map(k => k.replace('_deposits_', '') + '-01-01'),
+  ].filter(Boolean).sort();
   const curMonth = new Date().toISOString().slice(0,7);
-  const allMonths = [...new Set([...dataMonths, curMonth])].sort();
+  const allMonths = [];
+  const firstMonth = activityDates.length ? activityDates[0].slice(0,7) : curMonth;
+  let [amY, amMo] = firstMonth.split('-').map(Number);
+  const [curY, curMo] = curMonth.split('-').map(Number);
+  while (amY < curY || (amY === curY && amMo <= curMo)) {
+    allMonths.push(`${amY}-${String(amMo).padStart(2,'0')}`);
+    amMo++; if (amMo > 12) { amMo = 1; amY++; }
+  }
   const monthsDesc = [...allMonths].reverse(); // recent first
 
   const monthLabel = m => {
